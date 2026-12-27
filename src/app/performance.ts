@@ -20,12 +20,15 @@ function percentile(values: readonly number[], rank: number): number | null {
   return sorted[index];
 }
 
-function countAbove(values: readonly number[], threshold: number): number {
-  return values.reduce((count, value) => count + (value > threshold ? 1 : 0), 0);
-}
-
-function countAtLeast(values: readonly number[], threshold: number): number {
-  return values.reduce((count, value) => count + (value >= threshold ? 1 : 0), 0);
+function countFrameThresholds(values: readonly number[]) {
+  return values.reduce((counts, value) => {
+    if (value > 20) counts.over20 += 1;
+    if (value > 34) counts.over34 += 1;
+    if (value > 67) counts.over67 += 1;
+    if (value >= 100) counts.over100 += 1;
+    if (value >= 150) counts.over150 += 1;
+    return counts;
+  }, { over20: 0, over34: 0, over67: 0, over100: 0, over150: 0 });
 }
 
 function maxValue(values: readonly number[]): number | null {
@@ -89,16 +92,21 @@ export class MatchPerformanceMonitor {
   }
 
   public snapshot(): MatchPerformanceReport {
+    const frameSamples = this.frameIntervals.length;
+    const frameP95Ms = percentile(this.frameIntervals, 0.95);
+    const frameP99Ms = percentile(this.frameIntervals, 0.99);
+    const frameMaxMs = maxValue(this.frameIntervals);
+    const frameThresholds = countFrameThresholds(this.frameIntervals);
     return {
-      frameSamples: this.frameIntervals.length,
-      frameP95Ms: percentile(this.frameIntervals, 0.95),
-      frameP99Ms: percentile(this.frameIntervals, 0.99),
-      frameMaxMs: maxValue(this.frameIntervals),
-      frameOver20Ms: countAbove(this.frameIntervals, 20),
-      frameOver34Ms: countAbove(this.frameIntervals, 34),
-      frameOver67Ms: countAbove(this.frameIntervals, 67),
-      frameOver100Ms: countAtLeast(this.frameIntervals, 100),
-      frameOver150Ms: countAtLeast(this.frameIntervals, 150),
+      frameSamples,
+      frameP95Ms,
+      frameP99Ms,
+      frameMaxMs,
+      frameOver20Ms: frameThresholds.over20,
+      frameOver34Ms: frameThresholds.over34,
+      frameOver67Ms: frameThresholds.over67,
+      frameOver100Ms: frameThresholds.over100,
+      frameOver150Ms: frameThresholds.over150,
       inputSamples: this.inputLatencies.length,
       inputP95Ms: percentile(this.inputLatencies, 0.95),
       inputMaxMs: maxValue(this.inputLatencies),
